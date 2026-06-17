@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SJKC 华文作文 AI 小老师 - 写人四宫格</title>
+    <style>
+        :root {
+            --primary: #4A90E2;
+            --secondary: #2ECC71;
+            --accent: #E67E22;
+            --bg: #F5F7FA;
+            --card-bg: #FFFFFF;
+            --text: #2C3E50;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1100px;
+            background: var(--card-bg);
+            border-radius: 16px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+            padding: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        header {
+            text-align: center;
+            border-bottom: 3px solid var(--primary);
+            padding-bottom: 15px;
+        }
+
+        header h1 {
+            margin: 0;
+            color: var(--primary);
+            font-size: 28px;
+        }
+
+        header p {
+            margin: 5px 0 0 0;
+            color: #7F8C8D;
+            font-size: 16px;
+        }
+
+        /* 进度条样式 */
+        .progress-bar {
+            display: flex;
+            justify-content: space-between;
+            background: #E2E8F0;
+            border-radius: 30px;
+            padding: 5px;
+            margin: 10px 0;
+        }
+
+        .step {
+            flex: 1;
+            text-align: center;
+            padding: 10px;
+            font-weight: bold;
+            font-size: 15px;
+            color: #A0AEC0;
+            border-radius: 25px;
+            transition: all 0.3s;
+        }
+
+        .step.active {
+            background: var(--primary);
+            color: white;
+        }
+
+        /* 核心区：左写作，右辅助 */
+        .workspace {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            min-height: 480px;
+        }
+
+        @media (max-width: 850px) {
+            .workspace { grid-template-columns: 1fr; }
+        }
+
+        /* 左侧输入区 */
+        .left-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .guide-box {
+            background: #EBF8FF;
+            border-left: 5px solid var(--primary);
+            padding: 15px;
+            border-radius: 4px;
+        }
+
+        .guide-box h3 { margin: 0 0 5px 0; color: #2B6CB0; font-size: 18px; }
+        .guide-box p { margin: 0; color: #4A5568; font-size: 14px; }
+
+        .sentence-patterns {
+            background: #F7FAFC;
+            border: 1px solid #E2E8F0;
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        .sentence-patterns h4 { margin: 0 0 10px 0; color: var(--text); }
+
+        .pattern-item {
+            background: white;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            border-left: 3px solid var(--secondary);
+            font-size: 15px;
+            line-height: 1.6;
+        }
+
+        .pattern-text { display: block; font-weight: 500; }
+        .pattern-bm { display: block; font-size: 12px; color: #718096; margin-top: 2px; }
+
+        textarea {
+            width: 100%;
+            height: 180px;
+            border: 2px solid #CBD5E0;
+            border-radius: 8px;
+            padding: 15px;
+            font-size: 18px;
+            line-height: 1.6;
+            resize: none;
+            outline: none;
+            transition: border 0.3s;
+        }
+
+        textarea:focus { border-color: var(--primary); }
+
+        /* 右侧词汇卡区 */
+        .right-panel {
+            background: #FFFAF0;
+            border: 1px solid #FEEBC8;
+            border-radius: 8px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .right-panel h4 { margin: 0 0 10px 0; color: #9C4221; font-size: 16px; border-bottom: 1px dashed #FEEBC8; padding-bottom: 5px; }
+
+        .word-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 10px;
+            overflow-y: auto;
+            max-height: 420px;
+            padding-right: 5px;
+        }
+
+        /* 词汇卡片设计 */
+        .word-card {
+            background: white;
+            border: 1px solid #E2E8F0;
+            border-radius: 6px;
+            padding: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .word-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--accent);
+            background: #FFF5F5;
+        }
+
+        .word-zh { display: block; font-size: 16px; font-weight: bold; color: #2D3748; }
+        .word-py { display: block; font-size: 11px; color: #718096; }
+        .word-bm { display: block; font-size: 11px; color: #E2E8F0; background: #4A5568; border-radius: 3px; padding: 1px 2px; margin-top: 4px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+
+        .audio-btn {
+            position: absolute;
+            top: 2px;
+            right: 4px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 12px;
+            padding: 0;
+            color: #A0AEC0;
+        }
+        .audio-btn:hover { color: var(--primary); }
+
+        /* 底部导航与预览按钮 */
+        .action-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 2px solid #E2E8F0;
+            padding-top: 15px;
+        }
+
+        button.nav-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button.nav-btn:hover { background: #2B6CB0; }
+        button.nav-btn:disabled { background: #CBD5E0; cursor: not-allowed; }
+        button.preview-btn { background: var(--secondary); }
+        button.preview-btn:hover { background: #27AE60; }
+
+        /* 全文预览弹窗 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 650px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+            position: relative;
+        }
+
+        .modal-content h2 { margin-top: 0; color: var(--primary); }
+        .final-text-box {
+            background: #F7FAFC;
+            border: 1px solid #E2E8F0;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 18px;
+            line-height: 1.8;
+            min-height: 150px;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 15px; right: 20px;
+            font-size: 24px; cursor: pointer; color: #718096;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>📝 AI Karangan Bahasa Cina (Menulis Orang)</h1>
+        <p>SJKC 华文写人作文互动工具 —— 适合非华裔生与后进生</p>
+    </header>
+
+    <div class="progress-bar">
+        <div class="step active" id="step-0">第一段: 他是谁 (Siapa Dia)</div>
+        <div class="step" id="step-1">第二段: 他最爱 (Ciri/Hobi)</div>
+        <div class="step" id="step-2">第三段: 一小事 (Satu Peristiwa)</div>
+        <div class="step" id="step-3">第四段: 我的心 (Perasaan Saya)</div>
+    </div>
+
+    <div class="workspace">
+        
+        <div class="left-panel">
+            <div class="guide-box">
+                <h3 id="guide-title">核心任务</h3>
+                <p id="guide-desc">加载中...</p>
+            </div>
+
+            <div class="sentence-patterns">
+                <h4>💡 Pilihan Ayat (基本句式):</h4>
+                <div id="patterns-container"></div>
+            </div>
+
+            <div>
+                <label style="font-weight: bold; display:block; margin-bottom: 5px;">✍️ Tulis di sini (在此处接龙输入整段):</label>
+                <textarea id="editor" placeholder="Klik perkataan di sebelah kanan atau salin ayat di atas untuk bermula..."></textarea>
+            </div>
+        </div>
+
+        <div class="right-panel">
+            <h4 id="vocab-title">💡 Kotak Perkataan (可用词汇库):</h4>
+            <div class="word-grid" id="word-grid-container">
+                </div>
+        </div>
+
+    </div>
+
+    <div class="action-bar">
+        <button class="nav-btn" id="prev-btn" onclick="changePage(-1)" disabled>◀ Undur (上一页)</button>
+        <button class="nav-btn preview-btn" onclick="showPreview()">👁️ Lihat Hasil (预览全文)</button>
+        <button class="nav-btn" id="next-btn" onclick="changePage(1)">Maju (下一页) ▶</button>
+    </div>
+</div>
+
+<div class="modal" id="preview-modal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closePreview()">&times;</span>
+        <h2>📄 Karangan Saya (我的全篇作文)</h2>
+        <p style="color:#718096; font-size:13px; margin-top:-10px;">Salin teks ini ke dalam buku latihan. (可以将这段文字抄写到练习簿。)</p>
+        <div class="final-text-box" id="final-text"></div>
+        <button class="nav-btn" style="margin-top: 15px; width: 100%;" onclick="speakText(document.getElementById('final-text').innerText)">🔊 Dengar Karangan (听读整篇)</button>
+    </div>
+</div>
+
+<script>
+    // 完整的四宫格数据结构：包含引导、精简句式（双语）、20+高频词汇（含拼音、国语翻译）
+    const config = [
+        {
+            title: "第一段：他是谁 (Siapa Dia)",
+            desc: "交代你写的是哪位长辈，并写出他/她最明显的一个外貌特征（身材、眼睛或头发）。",
+            patterns: [
+                { zh: "在我身边，有一个人最重要，他/她是我的______。", bm: "Di sekeliling saya, ada seorang yang paling penting, dia ialah ______ saya." },
+                { zh: "他/她长着______。", bm: "Dia mempunyai ______." },
+                { zh: "他/她笑起来的时候，特别______。", bm: "Apabila dia tersenyum, dia kelihatan sangat ______." }
+            ],
+            words: [
+                { zh: "爸爸", py: "bà ba", bm: "Bapa" }, { zh: "妈妈", py: "mā ma", bm: "Ibu" },
+                { zh: "老师", py: "lǎo shī", bm: "Guru" }, { zh: "班主任", py: "bān zhǔ rèn", bm: "Guru Kelas" },
+                { zh: "爷爷", py: "yé ye", bm: "Datuk (Bapa)" }, { zh: "奶奶", py: "nǎi nai", bm: "Nenek (Bapa)" },
+                { zh: "外公", py: "wài gōng", bm: "Datuk (Ibu)" }, { zh: "外婆", py: "wài pó", bm: "Nenek (Ibu)" },
+                { zh: "哥哥", py: "gē ge", bm: "Abang" }, { zh: "姐姐", py: "jiě jie", bm: "Kakak" },
+                { zh: "叔叔", py: "shū shu", bm: "Pakcik" }, { zh: "阿姨", py: "ā yí", bm: "Makcik" },
+                { zh: "高大", py: "gāo dà", bm: "Tinggi besar" }, { zh: "矮小", py: "ǎi xiào", bm: "Rendah kecil" },
+                { zh: "瘦瘦的", py: "shòu shòu de", bm: "Kurus" }, { zh: "微胖", py: "wēi pàng", bm: "Gempal" },
+                { zh: "皮肤白", py: "pí fū bái", bm: "Kulit putih" }, { zh: "皮肤黑", py: "pí fū hēi", bm: "Kulit gelap" },
+                { zh: "大眼睛", py: "dà yǎn jing", bm: "Mata besar" }, { zh: "戴着眼镜", py: "dài zhe yǎn jìng", bm: "Cermin mata" },
+                { zh: "乌黑的头发", py: "wū hēi de tóu fa", bm: "Rambut hitam" }, { zh: "白头发", py: "bái tóu fa", bm: "Rambut putih" },
+                { zh: "短发", py: "duǎn fà", bm: "Rambut pendek" }, { zh: "温柔", py: "wēn róu", bm: "Lembut" },
+                { zh: "亲切", py: "qīn qiè", bm: "Mesra" }
+            ]
+        },
+        {
+            title: "第二段：他最爱 (Sifat / Hobi)",
+            desc: "描写这个大人的好性格、生活习惯或他最喜欢做的一件事。",
+            patterns: [
+                { zh: "他/她的性格很______。", bm: "Sifat dia sangat ______." },
+                { zh: "他/她平时最喜欢______。", bm: "Dia paling suka ______ pada masa biasa." },
+                { zh: "每当有空的时候，他/她总会______。", bm: "Setiap kali ada masa lapang, dia pasti akan ______." }
+            ],
+            words: [
+                { zh: "乐于助人", py: "lè yú zhù rén", bm: "Suka membantu" }, { zh: "善良", py: "shàn liáng", bm: "Baik hati" },
+                { zh: "温柔", py: "wēn róu", bm: "Lembut" }, { zh: "耐心", py: "nài xīn", bm: "Sabar" },
+                { zh: "大方", py: "dà fāng", bm: "Murah hati" }, { zh: "幽默", py: "yōu mò", bm: "Kelakar" },
+                { zh: "爱开玩笑", py: "ài kāi wán xiào", bm: "Suka bergurau" }, { zh: "脾气好", py: "pí qi hǎo", bm: "Sabar/Baik hati" },
+                { zh: "勤劳", py: "qín láo", bm: "Rajin" }, { zh: "爱干净", py: "ài gān jìng", bm: "Pembersih" },
+                { zh: "爱做家务", py: "ài zuò jiā wù", bm: "Rajin kemas rumah" }, { zh: "喜欢煮饭", py: "xǐ huan zhǔ fàn", bm: "Suka memasak" },
+                { zh: "起得最早", py: "qǐ de zuì zǎo", bm: "Bangun paling awal" }, { zh: "工作忙碌", py: "gōng zuò máng lù", bm: "Sibuk bekerja" },
+                { zh: "做事认真", py: "zuò shì rèn zhēn", bm: "Bekerja serius" }, { zh: "爱唠叨", py: "ài láo dāo", bm: "Suka membebel" },
+                { zh: "很严格", py: "hěn yán gé", bm: "Sangat tegas" }, { zh: "管得很严", py: "guǎn de hěn yán", bm: "Mengawal ketat" },
+                { zh: "讲信用", py: "jiǎng xìn yòng", bm: "Menepati janji" }, { zh: "省吃俭用", py: "shěng chī jiǎn yòng", bm: "Berjimat cermat" },
+                { zh: "关心我的学习", py: "guān xīn xué xí", bm: "Ambil berat belajar" }
+            ]
+        },
+        {
+            title: "第三段：一小事 (Satu Peristiwa)",
+            desc: "写一件这个大人照顾或教导你的小故事（例如：你生病时，或你不会做功课时）。",
+            patterns: [
+                { zh: "记得有一次，我______。", bm: "Ingat suatu kali, saya ______." },
+                { zh: "他/她看见了，立刻走过来______。", bm: "Dia nampak, terus berjalan kemari dan ______." },
+                { zh: "他/她对我说：“______。”", bm: "Dia berkata kepada saya: '______.'" }
+            ],
+            words: [
+                { zh: "不会做功课", py: "bú huì zuò gōng kè", bm: "Tak tahu buat kerja sekolah" }, { zh: "生病了", py: "shēng bìng le", bm: "Sakit" },
+                { zh: "夜里发高烧", py: "yè lǐ fā gāo shāo", bm: "Demam panas malam" }, { zh: "考试不及格", py: "kǎo shì bù jí gé", bm: "Gagal peperiksaan" },
+                { zh: "被老师批评", py: "bèi lǎo shī pī píng", bm: "Ditegur guru" }, { zh: "外面下大雨", py: "wài miàn xià dà yǔ", bm: "Hujan lebat di luar" },
+                { zh: "忘记带伞", py: "wàng jì dài sǎn", bm: "Lupa bawa payung" }, { zh: "肚子很饿", py: "dù zi hěn è", bm: "Sangat lapar" },
+                { zh: "赶过来", py: "gǎn guò lái", bm: "Datang segera" }, { zh: "摸摸我的头", py: "mō mō wǒ de tóu", bm: "Usap kepala saya" },
+                { zh: "倒了一杯水", py: "dào le yī bēi shuǐ", bm: "Tuang segelas air" }, { zh: "坐在我身边", py: "zuò zài wǒ shēn biān", bm: "Duduk di sisi saya" },
+                { zh: "耐心地讲解", py: "nài xīn de jiǎng jiě", bm: "Penerangan sabar" }, { zh: "拍拍我的肩膀", py: "pāi pāi jiān bǎng", bm: "Tepuk bahu saya" },
+                { zh: "煮了一碗面", py: "zhǔ le yī wǎn miàn", bm: "Masak semangkuk mi" }, { zh: "紧紧抱住我", py: "jǐn jǐn bào zhù wǒ", bm: "Peluk saya erat" },
+                { zh: "擦干眼泪", py: "cā gān yǎn lèi", bm: "Lap air mata" }, { zh: "别担心", py: "bié dān xīn", bm: "Jangan risau" },
+                { zh: "慢慢来", py: "màn màn lái", bm: "Perlahan-lahan" }, { zh: "别哭", py: "bié kū", bm: "Jangan menangis" },
+                { zh: "身体好点了吗？", py: "shēn tǐ hǎo diǎn ma", bm: "Badan dah sihat sikit?" }, { zh: "下次再努力", py: "xià cì zài nǔ lì", bm: "Cuba lagi lain kali" },
+                { zh: "快趁热吃", py: "kuài chèn rè chī", bm: "Makan cepat semasa panas" }
+            ]
+        },
+        {
+            title: "第四段：我的心 (Perasaan Saya)",
+            desc: "表达你对这个大人的感谢、爱或者你想对他/她说的真心话祝福。",
+            patterns: [
+                { zh: "看着他/她，我心里感到很______。", bm: "Melihat dia, hati saya berasa sangat ______." },
+                { zh: "他/她是我的好______，也是我的榜样。", bm: "Dia ialah ______ baik saya, juga contoh teladan saya." },
+                { zh: "我想对他说：“______！”", bm: "Saya ingin berkata kepadanya: '______!'" }
+            ],
+            words: [
+                { zh: "感动", py: "gǎn dòng", bm: "Terharu" }, { zh: "幸福", py: "xìng fú", bm: "Bahagia" },
+                { zh: "温暖", py: "wēn nuǎn", bm: "Hangat/Selamat" }, { zh: "甜滋滋", py: "tián zī zī", bm: "Gembira sekali" },
+                { zh: "安心", py: "ān xīn", bm: "Tenang" }, { zh: "不再害怕", py: "bú zài hài pà", bm: "Tidak takut lagi" },
+                { zh: "充满力量", py: "chōng mǎn lì liàng", bm: "Penuh tenaga" }, { zh: "最棒的", py: "zuì bàng de", bm: "Paling hebat" },
+                { zh: "伟大的", py: "wěi dà de", bm: "Agung/Mulia" }, { zh: "了不起", py: "liǎo bù qǐ", bm: "Hebat" },
+                { zh: "我的榜样", py: "wǒ de bǎng yàng", bm: "Teladan saya" }, { zh: "像大树一样", py: "xiàng dà shù yí yàng", bm: "Seperti pokok besar" },
+                { zh: "值得我学习", py: "zhí dé wǒ xué xí", bm: "Patut saya pelajari" }, { zh: "谢谢您", py: "xiè xie nín", bm: "Terima kasih" },
+                { zh: "您辛苦了", py: "nín xīn kǔ le", bm: "Jerih payah anda" }, { zh: "我爱您", py: "wǒ ài nín", bm: "Saya sayang anda" },
+                { zh: "听您的话", py: "tīng nín de huà", bm: "Dengar kata anda" }, { zh: "快快长大", py: "kuài kuài zhǎng dà", bm: "Cepat membesar" },
+                { zh: "好好孝顺您", py: "hǎo hǎo xiào shùn nín", bm: "Berdikari/Berbakti" }, { zh: "身体健康", py: "shēn tǐ jiàn kāng", bm: "Sihat tubuh badan" },
+                { zh: "天天开心", py: "tiān tiān kāi xīn", bm: "Gembira setiap hari" }, { zh: "不要太累", py: "bú yào tài lèi", bm: "Jangan terlalu penat" }
+            ]
+        }
+    ];
+
+    // 全局状态管理
+    let currentPage = 0;
+    const essayData = ["", "", "", ""]; // 存储学生每段输入的内容
+
+    // 初始化加载
+    window.onload = function() {
+        loadPage(0);
+    };
+
+    // 页面加载核心函数
+    function loadPage(pageIndex) {
+        // 保存当前页输入的数据
+        if(document.getElementById('editor').value !== "") {
+            essayData[currentPage] = document.getElementById('editor').value;
+        }
+
+        currentPage = pageIndex;
+        
+        // 更新进度条高亮
+        document.querySelectorAll('.step').forEach((s, idx) => {
+            if(idx === pageIndex) s.classList.add('active');
+            else s.classList.remove('active');
+        });
+
+        const data = config[pageIndex];
+        
+        // 渲染左侧引导
+        document.getElementById('guide-title').innerText = data.title;
+        document.getElementById('guide-desc').innerText = data.desc;
+
+        // 渲染基本句式
+        const patternContainer = document.getElementById('patterns-container');
+        patternContainer.innerHTML = "";
+        data.patterns.forEach(p => {
+            const div = document.createElement('div');
+            div.className = "pattern-item";
+            div.innerHTML = `
+                <span class="pattern-text">${p.zh}</span>
+                <span class="pattern-bm">🇲🇾 ${p.bm}</span>
+            `;
+            // 点击句式可以把句式文字追加到输入框
+            div.style.cursor = "pointer";
+            div.onclick = function() {
+                const cleanText = p.zh.replace(/______/g, "");
+                insertText(cleanText);
+            };
+            patternContainer.appendChild(div);
+        });
+
+        // 还原当前页之前输入的内容
+        document.getElementById('editor').value = essayData[pageIndex];
+
+        // 渲染右侧词汇卡片
+        const wordGrid = document.getElementById('word-grid-container');
+        wordGrid.innerHTML = "";
+        data.words.forEach(w => {
+            const card = document.createElement('div');
+            card.className = "word-card";
+            card.innerHTML = `
+                <button class="audio-btn" onclick="event.stopPropagation(); speakText('${w.zh}')">🔊</button>
+                <span class="word-zh">${w.zh}</span>
+                <span class="word-py">${w.py}</span>
+                <span class="word-bm">${w.bm}</span>
+            `;
+            // 点击词卡直接插入到输入框
+            card.onclick = function() {
+                insertText(w.zh);
+            };
+            wordGrid.appendChild(card);
+        });
+
+        // 控制按钮状态
+        document.getElementById('prev-btn').disabled = (pageIndex === 0);
+        document.getElementById('next-btn').innerText = (pageIndex === 3) ? "Selesai (完成)" : "Maju (下一页) ▶";
+    }
+
+    // 处理页面前进或后退
+    function changePage(direction) {
+        // 保存当前数据
+        essayData[currentPage] = document.getElementById('editor').value;
+        
+        let newPage = currentPage + direction;
+        if(newPage >= 0 && newPage <= 3) {
+            loadPage(newPage);
+        } else if (newPage > 3) {
+            showPreview(); // 如果最后一步再按下一页，直接弹出全文
+        }
+    }
+
+    // 辅助功能：向光标所在位置插入文字
+    function insertText(text) {
+        const textarea = document.getElementById('editor');
+        const startPos = textarea.selectionStart;
+        const endPos = textarea.selectionEnd;
+        const currentVal = textarea.value;
+        
+        textarea.value = currentVal.substring(0, startPos) + text + currentVal.substring(endPos);
+        textarea.focus();
+        textarea.selectionStart = textarea.selectionEnd = startPos + text.length;
+    }
+
+    // 核心AI语音辅助功能：调用浏览器内置 Web Speech API 发出纯正华语语音
+    function speakText(text) {
+        if ('speechSynthesis' in window) {
+            // 先停止当前所有正在朗读的语音
+            window.speechSynthesis.cancel();
+            
+            // 过滤掉下划线和特殊符号后再读
+            const cleanText = text.replace(/_+/g, "加字").replace(/&times;/g,"");
+            const utterance = new SpeechSynthesisUtterance(cleanText);
+            utterance.lang = 'zh-CN'; // 设定为标准的标准华语/普通话
+            utterance.rate = 0.8;    // 专为非华裔生放慢语速
+            window.speechSynthesis.speak(utterance);
+        } else {
+            alert("Maaf, komputer ini tidak menyokong fungsi suara. (抱歉，此电脑浏览器不支持语音功能。)");
+        }
+    }
+
+    // 弹窗预览组合好的全篇大作
+    function showPreview() {
+        // 确保最后一页的内容也被保存
+        essayData[currentPage] = document.getElementById('editor').value;
+
+        // 将四段内容合并，并自动在段落前加上缩进（全角空格）
+        let fullEssay = "";
+        essayData.forEach((para, idx) => {
+            if(para.trim() !== "") {
+                fullEssay += "    " + para.trim() + "\n\n";
+            }
+        });
+
+        if(fullEssay.trim() === "") {
+            fullEssay = "Belum ada tulisan. Sila isi kotak di setiap bahagian.\n(你还没有输入任何文字，请在每一页的框内写一些句子。)";
+        }
+
+        document.getElementById('final-text').innerText = fullEssay;
+        document.getElementById('preview-modal').style.display = 'flex';
+    }
+
+    function closePreview() {
+        window.speechSynthesis.cancel(); // 关闭弹窗时停止朗读
+        document.getElementById('preview-modal').style.display = 'none';
+    }
+</script>
+
+</body>
+</html>
